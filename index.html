@@ -37,7 +37,7 @@
   .stats .ok b{color:var(--ok)} .stats .bad b{color:var(--bad)}
   .sub{font-size:13px;color:var(--muted);margin:8px 0 0}
   label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
-  input[type=text],input[type=number],input[type=month],select{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+  input[type=text],input[type=number],input[type=month],input[type=time],select{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
   input:focus,select:focus{outline:none;border-color:var(--brand)}
   .row{display:flex;gap:8px}
   .row>*{flex:1}
@@ -126,6 +126,11 @@
             <input type="text" id="fNote" placeholder="כתובת / פרט">
           </div>
         </div>
+        <label class="mt" for="fTime">שעת איסוף</label>
+        <div class="row">
+          <input type="time" id="fTime" style="flex:2">
+          <button class="btn ghost small" id="fNow" type="button" style="flex:1">עכשיו</button>
+        </div>
         <label class="mt">האם שילם?</label>
         <div class="seg" id="fPaidSeg">
           <button data-v="1" class="paid">✓ שילם</button>
@@ -197,8 +202,10 @@
       <div><label for="eAmount">סכום (₪)</label><input type="number" id="eAmount" inputmode="decimal"></div>
       <div><label for="eShift">משמרת</label><select id="eShift"></select></div>
     </div>
-    <label class="mt" for="eNote">הערה</label>
-    <input type="text" id="eNote">
+    <div class="row mt">
+      <div><label for="eTime">שעת איסוף</label><input type="time" id="eTime"></div>
+      <div><label for="eNote">הערה</label><input type="text" id="eNote"></div>
+    </div>
     <label class="mt">האם שילם?</label>
     <div class="seg" id="ePaidSeg">
       <button data-v="1" class="paid">✓ שילם</button>
@@ -222,7 +229,7 @@
   // ---------- Config ----------
   var SHIFTS_WEEK = ["07:00-09:00","07:00-13:00","13:00-17:00","15:00-16:00","17:00-21:30"];
   var SHIFTS_FRI  = ["08:00-14:00","14:00-19:00"];
-  var METHODS = ["מזומן","ביט","פייבוקס","העברה","אחר"];
+  var METHODS = ["מזומן","כרטיסיה","ביט","פייבוקס","העברה","אחר"];
   var DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
   var KEY = "deliveries_app_v1";
 
@@ -313,7 +320,11 @@
     }).join("");
     if(isSat) return;
 
-    var its = itemsOn(state.date, state.shift);
+    var its = itemsOn(state.date, state.shift).sort(function(a,b){
+      if(a.time && b.time && a.time!==b.time) return a.time<b.time?-1:1;
+      if(a.time && !b.time) return -1; if(!a.time && b.time) return 1;
+      return a.created-b.created;
+    });
     var paid = its.filter(function(x){return x.paid;});
     $("shiftLabel").textContent = state.shift;
     $("sCount").textContent = its.length;
@@ -333,6 +344,7 @@
   function rowHtml(x, n, showDate){
     var sub = [];
     if(showDate) sub.push(niceDate(x.date)+" · "+x.shift);
+    if(x.time) sub.push("🕒 איסוף "+x.time);
     if(x.paid) sub.push("שולם ב"+x.method);
     if(x.note) sub.push(esc(x.note));
     return '<div class="item" data-id="'+x.id+'">'+
@@ -363,20 +375,21 @@
     var name = $("fName").value.trim();
     if(!name){ $("fName").focus(); toast("נא להזין שם לקוח"); return; }
     var amt = parseFloat($("fAmount").value); if(isNaN(amt)) amt = db.price;
-    db.items.push({ id:uid(), date:state.date, shift:state.shift, name:name, amount:amt, paid:state.fPaid, method:state.fPaid?state.fMethod:"", note:$("fNote").value.trim(), created:Date.now() });
+    db.items.push({ id:uid(), date:state.date, shift:state.shift, name:name, amount:amt, paid:state.fPaid, method:state.fPaid?state.fMethod:"", note:$("fNote").value.trim(), time:$("fTime").value||"", created:Date.now() });
     save();
-    $("fName").value=""; $("fNote").value=""; $("fAmount").value=db.price;
+    $("fName").value=""; $("fNote").value=""; $("fTime").value=""; $("fAmount").value=db.price;
     state.fPaid = true; state.fMethod = "מזומן";
     renderForm(); renderAll(); toast("נוסף ✓");
     $("fName").focus();
   }
   $("addBtn").addEventListener("click", addItem);
+  $("fNow").addEventListener("click", function(){ var n=new Date(); $("fTime").value=pad(n.getHours())+":"+pad(n.getMinutes()); });
   $("fName").addEventListener("keydown", function(e){ if(e.key==="Enter") addItem(); });
 
   // ---------- Edit ----------
   function openEdit(x){
     state.editId = x.id; state.ePaid = !!x.paid; state.eMethod = x.method || "מזומן";
-    $("eName").value = x.name; $("eAmount").value = x.amount; $("eNote").value = x.note||"";
+    $("eName").value = x.name; $("eAmount").value = x.amount; $("eNote").value = x.note||""; $("eTime").value = x.time||"";
     var opts = shiftsFor(x.date); if(opts.indexOf(x.shift)<0) opts = opts.concat([x.shift]);
     $("eShift").innerHTML = opts.map(function(s){ return '<option'+(s===x.shift?' selected':'')+'>'+s+'</option>'; }).join("");
     renderEditSeg();
@@ -389,7 +402,7 @@
     var x = db.items.find(function(i){return i.id===state.editId;}); if(!x) return closeEdit();
     var name = $("eName").value.trim(); if(!name){ toast("נא להזין שם"); return; }
     var amt = parseFloat($("eAmount").value);
-    x.name=name; x.amount=isNaN(amt)?x.amount:amt; x.note=$("eNote").value.trim(); x.shift=$("eShift").value;
+    x.name=name; x.amount=isNaN(amt)?x.amount:amt; x.note=$("eNote").value.trim(); x.time=$("eTime").value||""; x.shift=$("eShift").value;
     x.paid=state.ePaid; x.method=state.ePaid?state.eMethod:"";
     save(); closeEdit(); renderAll(); toast("נשמר ✓");
   });
@@ -449,8 +462,8 @@
     var m = $("rMonth").value;
     var its = db.items.filter(function(x){return x.date.slice(0,7)===m;}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.created-b.created;});
     var q = function(v){ v=String(v==null?"":v); return '"'+v.replace(/"/g,'""')+'"'; };
-    var rows = [["תאריך","יום","משמרת","שם לקוח","סכום","שילם","אמצעי תשלום","הערה"]];
-    its.forEach(function(x){ rows.push([x.date, DAYS[parse(x.date).getDay()], x.shift, x.name, x.amount, x.paid?"כן":"לא", x.method||"", x.note||""]); });
+    var rows = [["תאריך","יום","משמרת","שעת איסוף","שם לקוח","סכום","שילם","אמצעי תשלום","הערה"]];
+    its.forEach(function(x){ rows.push([x.date, DAYS[parse(x.date).getDay()], x.shift, x.time||"", x.name, x.amount, x.paid?"כן":"לא", x.method||"", x.note||""]); });
     download("משלוחים-"+m+".csv", "﻿"+rows.map(function(r){return r.map(q).join(",");}).join("\r\n"), "text/csv;charset=utf-8");
   });
   $("backupBtn").addEventListener("click", function(){ download("גיבוי-משלוחים-"+iso(new Date())+".json", JSON.stringify(db), "application/json"); });
