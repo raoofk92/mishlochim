@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>מעקב משלוחים</title>
+<style>
+  :root{
+    --bg:#f4f6f5; --card:#fff; --ink:#1c2b28; --muted:#6b7a77; --line:#e3e8e6;
+    --brand:#0f766e; --brand-soft:#ccfbef; --ok:#15803d; --ok-soft:#dcfce7;
+    --bad:#b91c1c; --bad-soft:#fee2e2; --warn:#b45309;
+    --r:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;background:var(--bg);color:var(--ink);padding-bottom:80px}
+  header{background:var(--brand);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:5}
+  header h1{margin:0 0 8px;font-size:18px;font-weight:600}
+  .datebar{display:flex;align-items:center;gap:8px}
+  .datebar button{background:rgba(255,255,255,.18);border:0;color:#fff;width:38px;height:38px;border-radius:10px;font-size:20px;cursor:pointer}
+  .datebar .d{flex:1;text-align:center}
+  .datebar .d b{display:block;font-size:17px}
+  .datebar .d input{background:transparent;border:0;color:#cffaf0;font:inherit;font-size:13px;text-align:center}
+  .datebar .today{width:auto;padding:0 10px;font-size:13px}
+  main{padding:12px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .shifts{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+  .shift{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;text-align:center;min-width:108px}
+  .shift .t{font-weight:600;direction:ltr;font-size:15px}
+  .shift .c{font-size:12px;color:var(--muted);margin-top:2px}
+  .shift.on{border-color:var(--brand);background:var(--brand-soft)}
+  .shift .c .u{color:var(--bad);font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+  .stats div{background:var(--bg);border-radius:10px;padding:8px 4px}
+  .stats b{display:block;font-size:18px}
+  .stats span{font-size:12px;color:var(--muted)}
+  .stats .ok b{color:var(--ok)} .stats .bad b{color:var(--bad)}
+  .sub{font-size:13px;color:var(--muted);margin:8px 0 0}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+  input[type=text],input[type=number],input[type=month],select{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--brand)}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:70px;padding:10px 6px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+  .seg button.on{border-color:var(--brand);background:var(--brand-soft);font-weight:600}
+  .seg button.on.paid{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+  .seg button.on.unpaid{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+  .mt{margin-top:10px}
+  .btn{width:100%;padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}
+  .btn.small{width:auto;padding:8px 14px;font-size:14px}
+  h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+  h2 small{font-weight:400;color:var(--muted);font-size:13px}
+  .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .item:first-of-type{border-top:0}
+  .item .n{flex:1;min-width:0;cursor:pointer}
+  .item .n b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .n span{font-size:12px;color:var(--muted)}
+  .num{font-size:13px;color:var(--muted);width:20px;text-align:center}
+  .badge{border:0;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .badge.paid{background:var(--ok-soft);color:var(--ok)}
+  .badge.unpaid{background:var(--bad-soft);color:var(--bad)}
+  .amt{font-weight:600;min-width:46px;text-align:left}
+  .empty{color:var(--muted);text-align:center;padding:18px 0;font-size:14px}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:none;padding:10px 0 12px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;position:relative}
+  nav button .i{display:block;font-size:20px;margin-bottom:2px}
+  nav button.on{color:var(--brand);font-weight:600}
+  nav .dot{position:absolute;top:6px;left:calc(50% - 22px);background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:1px 6px}
+  .hidden{display:none!important}
+  .sat{text-align:center;padding:30px 10px;color:var(--muted)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+  .modal .card{width:100%;max-width:640px;border-radius:18px 18px 0 0;margin:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .danger{color:var(--bad);background:none;border:0;font:inherit;font-size:14px;cursor:pointer;padding:10px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 4px;border-top:1px solid var(--line);text-align:right}
+  th{color:var(--muted);font-weight:500;font-size:12px;border-top:0}
+  td.r,th.r{text-align:left}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1c2b28;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .group-h{font-size:13px;color:var(--muted);margin:12px 0 2px;font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 מעקב משלוחים</h1>
+  <div class="datebar" id="datebar">
+    <button id="nextDay" aria-label="יום הבא">›</button>
+    <div class="d"><b id="dayName"></b><input type="date" id="datePick"></div>
+    <button id="prevDay" aria-label="יום קודם">‹</button>
+    <button id="goToday" class="today">היום</button>
+  </div>
+</header>
+
+<main>
+  <!-- ===== DAY VIEW ===== -->
+  <section id="viewDay">
+    <div class="shifts" id="shifts"></div>
+    <div id="satMsg" class="card sat hidden">שבת — אין משמרות 🙂</div>
+
+    <div id="dayContent">
+      <div class="card">
+        <h2>סיכום המשמרת <small id="shiftLabel"></small></h2>
+        <div class="stats">
+          <div><b id="sCount">0</b><span>משלוחים</span></div>
+          <div class="ok"><b id="sPaid">₪0</b><span>שולם</span></div>
+          <div class="bad"><b id="sDue">₪0</b><span>חסר</span></div>
+        </div>
+        <p class="sub" id="dayTotals"></p>
+      </div>
+
+      <div class="card">
+        <h2>משלוח חדש</h2>
+        <label for="fName">שם הלקוח</label>
+        <input type="text" id="fName" list="names" placeholder="לדוגמה: משה כהן" autocomplete="off">
+        <datalist id="names"></datalist>
+        <div class="row mt">
+          <div>
+            <label for="fAmount">סכום (₪)</label>
+            <input type="number" id="fAmount" inputmode="decimal" min="0" step="1">
+          </div>
+          <div>
+            <label for="fNote">הערה (לא חובה)</label>
+            <input type="text" id="fNote" placeholder="כתובת / פרט">
+          </div>
+        </div>
+        <label class="mt">האם שילם?</label>
+        <div class="seg" id="fPaidSeg">
+          <button data-v="1" class="paid">✓ שילם</button>
+          <button data-v="0" class="unpaid">✗ לא שילם</button>
+        </div>
+        <div id="fMethodWrap">
+          <label class="mt">איך שילם?</label>
+          <div class="seg" id="fMethodSeg"></div>
+        </div>
+        <button class="btn mt" id="addBtn">+ הוסף משלוח</button>
+      </div>
+
+      <div class="card">
+        <h2>משלוחים במשמרת <small id="listCount"></small></h2>
+        <div id="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== UNPAID VIEW ===== -->
+  <section id="viewUnpaid" class="hidden">
+    <div class="card">
+      <h2>לקוחות שעוד לא שילמו <small id="unpaidTotal"></small></h2>
+      <div id="unpaidList"></div>
+    </div>
+  </section>
+
+  <!-- ===== REPORT VIEW ===== -->
+  <section id="viewReport" class="hidden">
+    <div class="card">
+      <label for="rMonth">חודש</label>
+      <input type="month" id="rMonth">
+      <div class="stats mt">
+        <div><b id="rCount">0</b><span>משלוחים</span></div>
+        <div class="ok"><b id="rPaid">₪0</b><span>שולם</span></div>
+        <div class="bad"><b id="rDue">₪0</b><span>חסר</span></div>
+      </div>
+      <p class="sub" id="rMethods"></p>
+    </div>
+    <div class="card">
+      <h2>לפי ימים</h2>
+      <div id="rDays"></div>
+    </div>
+    <div class="card">
+      <h2>גיבוי ונתונים</h2>
+      <button class="btn ghost" id="csvBtn">⬇ ייצוא לאקסל (CSV) — החודש</button>
+      <button class="btn ghost mt" id="backupBtn">💾 שמירת גיבוי מלא</button>
+      <button class="btn ghost mt" id="restoreBtn">📂 שחזור מגיבוי</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" class="hidden">
+      <label class="mt" for="defPrice">מחיר ברירת מחדל למשלוח (₪)</label>
+      <input type="number" id="defPrice" inputmode="decimal" min="0" step="1">
+      <p class="sub">הנתונים נשמרים בדפדפן במכשיר הזה. מומלץ לשמור גיבוי מדי פעם.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-view="viewDay" class="on"><span class="i">🗓️</span>יומי</button>
+  <button data-view="viewUnpaid"><span class="i">💸</span>לא שילמו<span class="dot hidden" id="unpaidDot"></span></button>
+  <button data-view="viewReport"><span class="i">📊</span>סיכום</button>
+</nav>
+
+<div class="modal hidden" id="editModal">
+  <div class="card">
+    <h2>עריכת משלוח <button class="danger" id="eClose">סגור ✕</button></h2>
+    <label for="eName">שם הלקוח</label>
+    <input type="text" id="eName" list="names">
+    <div class="row mt">
+      <div><label for="eAmount">סכום (₪)</label><input type="number" id="eAmount" inputmode="decimal"></div>
+      <div><label for="eShift">משמרת</label><select id="eShift"></select></div>
+    </div>
+    <label class="mt" for="eNote">הערה</label>
+    <input type="text" id="eNote">
+    <label class="mt">האם שילם?</label>
+    <div class="seg" id="ePaidSeg">
+      <button data-v="1" class="paid">✓ שילם</button>
+      <button data-v="0" class="unpaid">✗ לא שילם</button>
+    </div>
+    <div id="eMethodWrap">
+      <label class="mt">איך שילם?</label>
+      <div class="seg" id="eMethodSeg"></div>
+    </div>
+    <button class="btn mt" id="eSave">שמירה</button>
+    <div style="text-align:center"><button class="danger" id="eDelete">🗑 מחיקת המשלוח</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Config ----------
+  var SHIFTS_WEEK = ["07:00-09:00","07:00-13:00","13:00-17:00","15:00-16:00","17:00-21:30"];
+  var SHIFTS_FRI  = ["08:00-14:00","14:00-19:00"];
+  var METHODS = ["מזומן","ביט","פייבוקס","העברה","אחר"];
+  var DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
+  var KEY = "deliveries_app_v1";
+
+  // ---------- Storage ----------
+  var mem = null;
+  function load(){
+    try{ var s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){}
+    return mem || {items:[], price:15};
+  }
+  function save(){
+    mem = db;
+    try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){}
+  }
+  var db = load();
+  if(!db.items) db.items = [];
+  if(db.price == null) db.price = 15;
+
+  // ---------- Helpers ----------
+  function $(id){ return document.getElementById(id); }
+  function pad(n){ return (n<10?"0":"")+n; }
+  function iso(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function parse(s){ var p=s.split("-"); return new Date(+p[0],+p[1]-1,+p[2]); }
+  function shiftsFor(s){ var w=parse(s).getDay(); return w<=4?SHIFTS_WEEK:(w===5?SHIFTS_FRI:[]); }
+  function money(n){ return "₪"+(Math.round(n*100)/100).toLocaleString("he-IL"); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+  function niceDate(s){ var d=parse(s); return "יום "+DAYS[d.getDay()]+" "+d.getDate()+"/"+(d.getMonth()+1); }
+  function toMin(t){ var p=t.split(":"); return +p[0]*60+ +p[1]; }
+  function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("show");},1600); }
+  function sum(arr,f){ return arr.reduce(function(a,x){return a+(f?f(x):x);},0); }
+
+  function guessShift(dateStr){
+    var list = shiftsFor(dateStr);
+    if(!list.length) return null;
+    if(dateStr !== iso(new Date())) return list[0];
+    var now = new Date(), m = now.getHours()*60+now.getMinutes(), best=null, bestLen=1e9;
+    list.forEach(function(s){
+      var a=toMin(s.split("-")[0]), b=toMin(s.split("-")[1]);
+      if(m>=a && m<b && (b-a)<bestLen){ best=s; bestLen=b-a; }
+    });
+    return best || list[0];
+  }
+
+  // ---------- State ----------
+  var state = { date: iso(new Date()), shift: null, fPaid: true, fMethod: "מזומן", editId: null, ePaid: true, eMethod: "מזומן" };
+  state.shift = guessShift(state.date);
+
+  // ---------- Segmented controls ----------
+  function buildMethodSeg(el, onPick){
+    el.innerHTML = METHODS.map(function(m){ return '<button data-m="'+m+'">'+m+'</button>'; }).join("");
+    el.addEventListener("click", function(e){ var b=e.target.closest("button"); if(b) onPick(b.getAttribute("data-m")); });
+  }
+  function markSeg(el, attr, val){
+    Array.prototype.forEach.call(el.querySelectorAll("button"), function(b){ b.classList.toggle("on", b.getAttribute(attr)===String(val)); });
+  }
+  buildMethodSeg($("fMethodSeg"), function(m){ state.fMethod=m; renderForm(); });
+  buildMethodSeg($("eMethodSeg"), function(m){ state.eMethod=m; renderEditSeg(); });
+  $("fPaidSeg").addEventListener("click", function(e){ var b=e.target.closest("button"); if(!b) return; state.fPaid = b.getAttribute("data-v")==="1"; renderForm(); });
+  $("ePaidSeg").addEventListener("click", function(e){ var b=e.target.closest("button"); if(!b) return; state.ePaid = b.getAttribute("data-v")==="1"; renderEditSeg(); });
+
+  function renderForm(){
+    markSeg($("fPaidSeg"),"data-v", state.fPaid?1:0);
+    markSeg($("fMethodSeg"),"data-m", state.fMethod);
+    $("fMethodWrap").classList.toggle("hidden", !state.fPaid);
+  }
+  function renderEditSeg(){
+    markSeg($("ePaidSeg"),"data-v", state.ePaid?1:0);
+    markSeg($("eMethodSeg"),"data-m", state.eMethod);
+    $("eMethodWrap").classList.toggle("hidden", !state.ePaid);
+  }
+
+  // ---------- Day view ----------
+  function itemsOn(date, shift){ return db.items.filter(function(x){ return x.date===date && (!shift || x.shift===shift); }); }
+
+  function renderDay(){
+    var d = parse(state.date);
+    $("dayName").textContent = "יום "+DAYS[d.getDay()];
+    $("datePick").value = state.date;
+    var list = shiftsFor(state.date);
+    var isSat = list.length===0;
+    $("satMsg").classList.toggle("hidden", !isSat);
+    $("dayContent").classList.toggle("hidden", isSat);
+    if(list.indexOf(state.shift)<0) state.shift = guessShift(state.date);
+
+    $("shifts").innerHTML = list.map(function(s){
+      var its = itemsOn(state.date, s), unpaid = its.filter(function(x){return !x.paid;}).length;
+      return '<div class="shift'+(s===state.shift?' on':'')+'" data-s="'+s+'"><div class="t">'+s+'</div><div class="c">'+its.length+' משלוחים'+(unpaid?' · <span class="u">'+unpaid+' חסר</span>':'')+'</div></div>';
+    }).join("");
+    if(isSat) return;
+
+    var its = itemsOn(state.date, state.shift);
+    var paid = its.filter(function(x){return x.paid;});
+    $("shiftLabel").textContent = state.shift;
+    $("sCount").textContent = its.length;
+    $("sPaid").textContent = money(sum(paid,function(x){return x.amount;}));
+    $("sDue").textContent = money(sum(its.filter(function(x){return !x.paid;}),function(x){return x.amount;}));
+
+    var all = itemsOn(state.date), allPaid = all.filter(function(x){return x.paid;});
+    var cash = sum(allPaid.filter(function(x){return x.method==="מזומן";}),function(x){return x.amount;});
+    $("dayTotals").textContent = all.length
+      ? "כל היום: "+all.length+" משלוחים · שולם "+money(sum(allPaid,function(x){return x.amount;}))+" (מזומן "+money(cash)+") · חסר "+money(sum(all,function(x){return x.amount;})-sum(allPaid,function(x){return x.amount;}))
+      : "";
+
+    $("listCount").textContent = its.length ? its.length+" סה״כ" : "";
+    $("list").innerHTML = its.length ? its.map(function(x,i){ return rowHtml(x, i+1, false); }).join("") : '<div class="empty">עוד אין משלוחים במשמרת הזו</div>';
+  }
+
+  function rowHtml(x, n, showDate){
+    var sub = [];
+    if(showDate) sub.push(niceDate(x.date)+" · "+x.shift);
+    if(x.paid) sub.push("שולם ב"+x.method);
+    if(x.note) sub.push(esc(x.note));
+    return '<div class="item" data-id="'+x.id+'">'+
+      (n?'<span class="num">'+n+'</span>':'')+
+      '<div class="n" data-act="edit"><b>'+esc(x.name)+'</b><span>'+sub.join(" · ")+'</span></div>'+
+      '<span class="amt">'+money(x.amount)+'</span>'+
+      '<button class="badge '+(x.paid?'paid':'unpaid')+'" data-act="toggle">'+(x.paid?'✓ שילם':'✗ לא שילם')+'</button>'+
+    '</div>';
+  }
+
+  $("shifts").addEventListener("click", function(e){ var c=e.target.closest(".shift"); if(!c) return; state.shift=c.getAttribute("data-s"); renderDay(); });
+
+  function onListClick(e){
+    var row = e.target.closest(".item"); if(!row) return;
+    var act = e.target.closest("[data-act]"); if(!act) return;
+    var x = db.items.find(function(i){return i.id===row.getAttribute("data-id");}); if(!x) return;
+    if(act.getAttribute("data-act")==="toggle"){
+      x.paid = !x.paid;
+      if(x.paid && !x.method) x.method = "מזומן";
+      save(); renderAll(); toast(x.paid?"סומן כשולם ✓":"סומן כלא שולם");
+    } else openEdit(x);
+  }
+  $("list").addEventListener("click", onListClick);
+  $("unpaidList").addEventListener("click", onListClick);
+
+  // ---------- Add ----------
+  function addItem(){
+    var name = $("fName").value.trim();
+    if(!name){ $("fName").focus(); toast("נא להזין שם לקוח"); return; }
+    var amt = parseFloat($("fAmount").value); if(isNaN(amt)) amt = db.price;
+    db.items.push({ id:uid(), date:state.date, shift:state.shift, name:name, amount:amt, paid:state.fPaid, method:state.fPaid?state.fMethod:"", note:$("fNote").value.trim(), created:Date.now() });
+    save();
+    $("fName").value=""; $("fNote").value=""; $("fAmount").value=db.price;
+    state.fPaid = true; state.fMethod = "מזומן";
+    renderForm(); renderAll(); toast("נוסף ✓");
+    $("fName").focus();
+  }
+  $("addBtn").addEventListener("click", addItem);
+  $("fName").addEventListener("keydown", function(e){ if(e.key==="Enter") addItem(); });
+
+  // ---------- Edit ----------
+  function openEdit(x){
+    state.editId = x.id; state.ePaid = !!x.paid; state.eMethod = x.method || "מזומן";
+    $("eName").value = x.name; $("eAmount").value = x.amount; $("eNote").value = x.note||"";
+    var opts = shiftsFor(x.date); if(opts.indexOf(x.shift)<0) opts = opts.concat([x.shift]);
+    $("eShift").innerHTML = opts.map(function(s){ return '<option'+(s===x.shift?' selected':'')+'>'+s+'</option>'; }).join("");
+    renderEditSeg();
+    $("editModal").classList.remove("hidden");
+  }
+  function closeEdit(){ $("editModal").classList.add("hidden"); state.editId=null; }
+  $("eClose").addEventListener("click", closeEdit);
+  $("editModal").addEventListener("click", function(e){ if(e.target===this) closeEdit(); });
+  $("eSave").addEventListener("click", function(){
+    var x = db.items.find(function(i){return i.id===state.editId;}); if(!x) return closeEdit();
+    var name = $("eName").value.trim(); if(!name){ toast("נא להזין שם"); return; }
+    var amt = parseFloat($("eAmount").value);
+    x.name=name; x.amount=isNaN(amt)?x.amount:amt; x.note=$("eNote").value.trim(); x.shift=$("eShift").value;
+    x.paid=state.ePaid; x.method=state.ePaid?state.eMethod:"";
+    save(); closeEdit(); renderAll(); toast("נשמר ✓");
+  });
+  $("eDelete").addEventListener("click", function(){
+    if(!confirm("למחוק את המשלוח?")) return;
+    db.items = db.items.filter(function(i){return i.id!==state.editId;});
+    save(); closeEdit(); renderAll(); toast("נמחק");
+  });
+
+  // ---------- Unpaid ----------
+  function renderUnpaid(){
+    var un = db.items.filter(function(x){return !x.paid;}).sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:(a.created-b.created); });
+    $("unpaidDot").textContent = un.length;
+    $("unpaidDot").classList.toggle("hidden", !un.length);
+    $("unpaidTotal").textContent = un.length ? un.length+" · "+money(sum(un,function(x){return x.amount;})) : "";
+    if(!un.length){ $("unpaidList").innerHTML='<div class="empty">כולם שילמו 🎉</div>'; return; }
+    // group by customer name
+    var groups = {}, order=[];
+    un.forEach(function(x){ var k=x.name.trim(); if(!groups[k]){groups[k]=[];order.push(k);} groups[k].push(x); });
+    $("unpaidList").innerHTML = order.map(function(k){
+      var g = groups[k];
+      return (g.length>1?'<div class="group-h">'+esc(k)+' — '+g.length+' משלוחים, '+money(sum(g,function(x){return x.amount;}))+'</div>':'')+
+        g.map(function(x){ return rowHtml(x, 0, true); }).join("");
+    }).join("");
+  }
+
+  // ---------- Report ----------
+  function renderReport(){
+    var m = $("rMonth").value; if(!m) return;
+    var its = db.items.filter(function(x){return x.date.slice(0,7)===m;});
+    var paid = its.filter(function(x){return x.paid;});
+    $("rCount").textContent = its.length;
+    $("rPaid").textContent = money(sum(paid,function(x){return x.amount;}));
+    $("rDue").textContent = money(sum(its,function(x){return x.amount;}) - sum(paid,function(x){return x.amount;}));
+    var byM = {}; paid.forEach(function(x){ byM[x.method]=(byM[x.method]||0)+x.amount; });
+    $("rMethods").textContent = Object.keys(byM).length ? "לפי אמצעי תשלום: "+Object.keys(byM).map(function(k){return k+" "+money(byM[k]);}).join(" · ") : "";
+    var byD = {}; its.forEach(function(x){ (byD[x.date]=byD[x.date]||[]).push(x); });
+    var days = Object.keys(byD).sort().reverse();
+    $("rDays").innerHTML = days.length ?
+      '<table><tr><th>יום</th><th>משלוחים</th><th class="r">שולם</th><th class="r">חסר</th></tr>'+
+      days.map(function(d){
+        var a=byD[d], p=sum(a.filter(function(x){return x.paid;}),function(x){return x.amount;}), t=sum(a,function(x){return x.amount;});
+        return '<tr data-d="'+d+'" style="cursor:pointer"><td>'+niceDate(d)+'</td><td>'+a.length+'</td><td class="r" style="color:var(--ok)">'+money(p)+'</td><td class="r" style="color:'+(t-p?'var(--bad)':'var(--muted)')+'">'+money(t-p)+'</td></tr>';
+      }).join("")+'</table>'
+      : '<div class="empty">אין משלוחים בחודש הזה</div>';
+  }
+  $("rMonth").addEventListener("change", renderReport);
+  $("rDays").addEventListener("click", function(e){ var tr=e.target.closest("tr[data-d]"); if(!tr) return; setDate(tr.getAttribute("data-d")); showView("viewDay"); });
+
+  // ---------- Export / backup ----------
+  function download(name, text, type){
+    var blob = new Blob([text], {type:type});
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  $("csvBtn").addEventListener("click", function(){
+    var m = $("rMonth").value;
+    var its = db.items.filter(function(x){return x.date.slice(0,7)===m;}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.created-b.created;});
+    var q = function(v){ v=String(v==null?"":v); return '"'+v.replace(/"/g,'""')+'"'; };
+    var rows = [["תאריך","יום","משמרת","שם לקוח","סכום","שילם","אמצעי תשלום","הערה"]];
+    its.forEach(function(x){ rows.push([x.date, DAYS[parse(x.date).getDay()], x.shift, x.name, x.amount, x.paid?"כן":"לא", x.method||"", x.note||""]); });
+    download("משלוחים-"+m+".csv", "﻿"+rows.map(function(r){return r.map(q).join(",");}).join("\r\n"), "text/csv;charset=utf-8");
+  });
+  $("backupBtn").addEventListener("click", function(){ download("גיבוי-משלוחים-"+iso(new Date())+".json", JSON.stringify(db), "application/json"); });
+  $("restoreBtn").addEventListener("click", function(){ $("restoreFile").click(); });
+  $("restoreFile").addEventListener("change", function(){
+    var f = this.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try{
+        var d = JSON.parse(r.result);
+        if(!d || !Array.isArray(d.items)) throw 0;
+        if(!confirm("לשחזר "+d.items.length+" משלוחים מהגיבוי? הנתונים הנוכחיים יוחלפו.")) return;
+        db = d; if(db.price==null) db.price=15; save(); init(); toast("שוחזר ✓");
+      }catch(e){ alert("הקובץ לא תקין"); }
+    };
+    r.readAsText(f); this.value="";
+  });
+  $("defPrice").addEventListener("change", function(){ var v=parseFloat(this.value); if(!isNaN(v)&&v>=0){ db.price=v; save(); $("fAmount").value=v; toast("נשמר ✓"); } });
+
+  // ---------- Navigation ----------
+  function setDate(s){ state.date=s; state.shift=guessShift(s); renderDay(); }
+  function shiftDay(n){ var d=parse(state.date); d.setDate(d.getDate()+n); setDate(iso(d)); }
+  $("prevDay").addEventListener("click", function(){ shiftDay(-1); });
+  $("nextDay").addEventListener("click", function(){ shiftDay(1); });
+  $("goToday").addEventListener("click", function(){ setDate(iso(new Date())); });
+  $("datePick").addEventListener("change", function(){ if(this.value) setDate(this.value); });
+
+  function showView(v){
+    ["viewDay","viewUnpaid","viewReport"].forEach(function(id){ $(id).classList.toggle("hidden", id!==v); });
+    Array.prototype.forEach.call(document.querySelectorAll("nav button"), function(b){ b.classList.toggle("on", b.getAttribute("data-view")===v); });
+    $("datebar").classList.toggle("hidden", v!=="viewDay");
+    if(v==="viewReport") renderReport();
+    window.scrollTo(0,0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("nav button"), function(b){ b.addEventListener("click", function(){ showView(b.getAttribute("data-view")); }); });
+
+  function renderNames(){
+    var seen = {}, out = [];
+    db.items.slice().reverse().forEach(function(x){ var k=x.name.trim(); if(k && !seen[k]){ seen[k]=1; out.push(k); } });
+    $("names").innerHTML = out.map(function(n){ return '<option value="'+esc(n)+'">'; }).join("");
+  }
+
+  function renderAll(){ renderDay(); renderUnpaid(); renderNames(); if(!$("viewReport").classList.contains("hidden")) renderReport(); }
+
+  function init(){
+    $("fAmount").value = db.price; $("defPrice").value = db.price;
+    $("rMonth").value = state.date.slice(0,7);
+    renderForm(); renderAll();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
